@@ -115,18 +115,30 @@ class Pelt:
 
     # WHITE MARKINGS
     little_white: list = list(sprites.WHITE_PATCH_COMBOS.get("little", {}).keys())
-    for sprite_list in sprites.WHITE_LITTLE_DATA["sprite_list"]:
-        little_white.extend(sprite_list)
     mid_white: list = list(sprites.WHITE_PATCH_COMBOS.get("mid", {}).keys())
-    for sprite_list in sprites.WHITE_MID_DATA["sprite_list"]:
-        mid_white.extend(sprite_list)
     high_white: list = list(sprites.WHITE_PATCH_COMBOS.get("high", {}).keys())
-    for sprite_list in sprites.WHITE_HIGH_DATA["sprite_list"]:
-        high_white.extend(sprite_list)
     mostly_white: list = list(sprites.WHITE_PATCH_COMBOS.get("mostly", {}).keys())
-    for sprite_list in sprites.WHITE_MOSTLY_DATA["sprite_list"]:
-        # have to remove FULLWHITE as it's handled special
-        mostly_white.extend([x for x in sprite_list if x != "FULLWHITE"])
+    for data, white_list in zip(
+        [
+            sprites.WHITE_LITTLE_DATA,
+            sprites.WHITE_MID_DATA,
+            sprites.WHITE_HIGH_DATA,
+            sprites.WHITE_MOSTLY_DATA,
+        ],
+        [little_white, mid_white, high_white, mostly_white],
+    ):
+        if isinstance(data["sprite_list"], list):
+            for sprite_list in data["sprite_list"]:
+                white_list.extend(sprite_list)
+        else:
+            for sheet in data["sprite_list"].values():
+                for sprite_list in sheet:
+                    white_list.extend(sprite_list)
+
+    # have to remove FULLWHITE as it's handled special
+    if "FULLWHITE" in mostly_white:
+        mostly_white.remove("FULLWHITE")
+
     vitiligo_markings: list = []
     for sprite_list in sprites.WHITE_VITILIGO_DATA["sprite_list"]:
         vitiligo_markings.extend(sprite_list)
@@ -156,13 +168,16 @@ class Pelt:
 
     # SCARS
     # bite scars by @wood pank on discord
+    all_scars = []
     general_scars = []
-    for sprite_list in sprites.SCAR_DATA["sprite_list"]:
-        general_scars.extend(sprite_list)
-
     missing_part_scars = []
-    for sprite_list in sprites.SCAR_MISSING_PART_DATA["sprite_list"]:
-        missing_part_scars.extend(sprite_list)
+    for sprite_list in sprites.SCAR_DATA["sprite_list"]:
+        # missing parts are the last row of the sheet.
+        if sprite_list == sprites.SCAR_DATA["sprite_list"][-1]:
+            missing_part_scars.extend(sprite_list)
+        # general_scars is everything else
+        else:
+            general_scars.extend(sprite_list)
 
     all_scars = general_scars + missing_part_scars
 
@@ -215,7 +230,7 @@ class Pelt:
         for sprite_list in sprites.COLLAR_DATA["sprite_list"]:
             collar_accessories.extend(sprite_list)
 
-    # this is used for acc-giving events, only change if you're adding a new category tag to the event filter
+    # this is used for acc-giving events and acc constraints, only change if you're adding a new category tag to the event filter
     # adding a category here will automatically update the event editor's options
     acc_categories = {
         "PLANT": plant_accessories,
@@ -243,9 +258,9 @@ class Pelt:
         paralyzed: bool = False,
         opacity: int = 100,
         scars: list = None,
-        tint: str = "none",
+        tint: str | None = None,
         skin: str = "BLACK",
-        white_patches_tint: str = "none",
+        white_patches_tint: str | None = None,
         newborn_sprite: str = None,
         kitten_sprite: str = None,
         adol_sprite: str = None,
@@ -256,7 +271,7 @@ class Pelt:
     ) -> None:
         self.name = name
         self.colour = colour
-        self.white_patches = white_patches
+        self.white_patches: str = white_patches
         self.eye_colour = eye_color
         self.eye_colour2 = eye_colour2
         self.tortie_base = tortie_base
@@ -1040,6 +1055,8 @@ class Pelt:
         for p in parents:
             if p:
                 if p.pelt.white_patches:
+                    if isinstance(p.pelt.white_patches, list):
+                        pass
                     par_whitepatches.add(p.pelt.white_patches)
                 if p.pelt.points:
                     par_points.append(p.pelt.points)
@@ -1260,12 +1277,12 @@ class Pelt:
         return (
             adjust_list_text(
                 [
-                    i18n.t(f"cat.eyes.{self.eye_colour}"),
-                    i18n.t(f"cat.eyes.{self.eye_colour2}"),
+                    i18n.t(f"cat.eyes.{self.eye_colour}", count=1),
+                    i18n.t(f"cat.eyes.{self.eye_colour2}", count=1),
                 ]
             )
             if self.eye_colour2
-            else i18n.t(f"cat.eyes.{self.eye_colour}")
+            else i18n.t(f"cat.eyes.{self.eye_colour}", count=2)
         )
 
     @staticmethod

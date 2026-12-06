@@ -6,12 +6,14 @@ When considering patrols, keep in mind challenge vs reward. That isn't to say ce
 
 ## Usable Cat References
 
-| abbreviation | use                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-|--------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `p_l`        | The patrol leader: the cat in the patrol with the highest relevant rank and, within involved cats of that rank, is either the oldest or the most experienced.  For medicine cat patrols, this will either be a medicine cat or medicine cat apprentice. For normal patrols, this will go from the highest to lowest rank (leader > deputy > warrior > apprentice).                                                                                                                                   |                                                                                                 |
-| `r_c#`       | A random cat: this cat is chosen at complete random and will not be the patrol leader. You can specify constraints on this cat to require it to have certain attributes rather than being entirely random. The `#` is replaced with a number: 0-5. It's recommended to begin at 0 and increment as needed.                                                                                                                                                                                           | |      
-| `s_c#`       | An additional special cat, mainly used in outcomes: this cat has some constraints being required of it and could be a cat who was previously assigned an abbreviation. For example, if the patrol as a whole requires `r_c0` to be a warrior and you wish to add an outcome in which any cat with the `calm` trait, including `r_c0`, could also play a role, then you would use `s_c` for that cat. The `#` is replaced with a number: 0-5. It's recommended to begin at 0 and increment as needed. |                                                                                                                                                                                                                                                                                 |
-| `n_c#`       | A newly generated or existing outsider/other clan cat: The `#` is replaced with a number: 0-6. It's recommended to begin at 0 and increment as needed.                                                                                                                                                                                                                                                                                                                                               |
+| abbreviation  | use                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+|---------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `p_l`         | The patrol leader: the cat in the patrol with the highest relevant rank and, within involved cats of that rank, is either the oldest or the most experienced.  For medicine cat patrols, this will either be a medicine cat or medicine cat apprentice. For normal patrols, this will go from the highest to lowest rank (leader > deputy > warrior > apprentice).                                                                                                                                   |                                                                                                 |
+| `r_c#`        | A random cat: this cat is chosen at complete random and will not be the patrol leader. You can specify constraints on this cat to require it to have certain attributes rather than being entirely random. The `#` is replaced with a number: 0-5. It's recommended to begin at 0 and increment as needed.                                                                                                                                                                                           | |      
+| `s_c#`        | An additional special cat, mainly used in outcomes: this cat has some constraints being required of it and could be a cat who was previously assigned an abbreviation. For example, if the patrol as a whole requires `r_c0` to be a warrior and you wish to add an outcome in which any cat with the `calm` trait, including `r_c0`, could also play a role, then you would use `s_c` for that cat. The `#` is replaced with a number: 0-5. It's recommended to begin at 0 and increment as needed. |                                                                                                                                                                                                                                                                                 |
+| `n_c#`        | A newly generated or existing outsider/other clan cat: The `#` is replaced with a number: 0-6. It's recommended to begin at 0 and increment as needed.                                                                                                                                                                                                                                                                                                                                               |
+| `patrol_cats` | Only for use within `required_cat_types` and cat lists for consequences. Refers to all the cats on the patrol.                                                                                                                                                                                                                                                                                                                                                                                       |
+| `some_patrol` | Only for use within cat lists for consequences. Refers to a subsection of the patrol. This will always be at least 2 cats, but never the entire patrol. **Should not be used in cases where a patrol could be 2 or less cats in total**                                                                                                                                                                                                                                                              |
 
 !!! tip
     While not usable within the text of the events, you *can* use keys listed in [required_cat_types](#required_cat_types-dictstr-listint) to gather cats for other parts of the event, such as the `cats_from`/`cats_to` lists. For example, if apprentices are able to come on the patrol, then you can use `"apprentice"` in the `cats_from` list of `relationship_constraint` to specify constraints that the apprentices as a whole must abide by.
@@ -36,8 +38,8 @@ When considering patrols, keep in mind challenge vs reward. That isn't to say ce
     },
     "chance_of_success": 100,
     "patrol_art": "art.png",
-    "intro_text": "Patrol heads out to do some-such.",
-    "decline_text": "Patrol turns around",
+    "intro_strings": ["Patrol heads out to do some-such."],
+    "decline_strings": ["Patrol turns around"],
     "success_outcomes": [
         TextPoolEvent
     ],
@@ -82,7 +84,8 @@ When considering patrols, keep in mind challenge vs reward. That isn't to say ce
                     "must_be_congenital": false,
                     "must_be_acquired": false
                 },
-                "backstory": []
+                "backstory": [],
+                "accessory": []
             },
     },
     "relationship_constraint": [
@@ -98,8 +101,8 @@ When considering patrols, keep in mind challenge vs reward. That isn't to say ce
     "chance_of_success": 100,
     "patrol_art": "art.png",
     "patrol_art_clean": "pleasant_art.png",
-    "intro_text": "Patrol heads out to do some-such.",
-    "decline_text": "Patrol turns around",
+    "intro_strings": ["Patrol heads out to do some-such."],
+    "decline_strings": ["Patrol turns around"],
     "success_outcomes": [
         TextPoolEvent
     ],
@@ -162,15 +165,15 @@ How to make sure your patrol_id is unique:
 | "training"       | training patrol                          |
 
 **Differences between the types** 
-> Training patrols are an easy difficulty for [success chance](#chance-of-success-int), but the lowest with regards to [exp reward](patrol_outcome.md/#exp_gained-int). They are a relatively safe patrol type of low danger, and the [injuries](patrol_outcome.md/#condition-listdict) cats can obtain on them should either be rare (low weighed outcome), or minor. Training patrols have high [relationship rewards](patrol_outcome.md/#relationship_changeslistdictstr-various).
+> Training patrols are an easy difficulty for [success chance](#chance-of-success-int), but the lowest with regards to [exp reward](../textpoolevents/textpoolevent-format.md/#exp_gained-int). They are a relatively safe patrol type of low danger, and the [injuries](../textpoolevents/textpoolevent-format.md/#condition-listdict) cats can obtain on them should either be rare (low weighed outcome), or minor. Training patrols have high [relationship rewards](../textpoolevents/textpoolevent-format.md/#relationship_changeslistdictstr-various).
 
-> Hunting patrols are of moderate difficulty for [success chance](#chance-of-success-int).  Hunting patrols are subject to [extra filtering](../advanced-documentation.md) that effects what patrols are available based on their [prey reward](patrol_outcome.md/#supplylistdict). This filtering ensures that we cannot starve out the player's cats simply by adding too many patrols that give out a certain prey reward. Hunting patrols are of medium danger, and the [injuries](patrol_outcome.md/#condition-listdict) cats can obtain on them should either be minor and common (high frequency outcome), moderate and of a mid frequency, or severe and of a low frequency. The same guidelines apply to [killing cats](patrol_outcome.md/#death-listdict) on this patrol type. Hunting patrols should have only minor [relationship rewards](patrol_outcome.md/#relationship_changeslistdictstr-various) (less than 5) unless the hunting patrol text focuses on the relationship, e.g a warrior and a apprentice hunting together with the warrior teaching the apprentice.
+> Hunting patrols are of moderate difficulty for [success chance](#chance-of-success-int).  Hunting patrols are subject to [extra filtering](../advanced-documentation.md) that effects what patrols are available based on their [prey reward](../textpoolevents/textpoolevent-format.md/#supplylistdict). This filtering ensures that we cannot starve out the player's cats simply by adding too many patrols that give out a certain prey reward. Hunting patrols are of medium danger, and the [injuries](../textpoolevents/textpoolevent-format.md/#condition-listdict) cats can obtain on them should either be minor and common (high frequency outcome), moderate and of a mid frequency, or severe and of a low frequency. The same guidelines apply to [killing cats](../textpoolevents/textpoolevent-format.md/#death-listdict) on this patrol type. Hunting patrols should have only minor [relationship rewards](../textpoolevents/textpoolevent-format.md/#relationship_changeslistdictstr-various) (less than 5) unless the hunting patrol text focuses on the relationship, e.g a warrior and an apprentice hunting together with the warrior teaching the apprentice.
 
-> Border patrols needs to be the hardest and most dangerous, with a high difficulty for [success chance](#chance-of-success-int).  This is where experienced cats should shine! The [injuries](patrol_outcome.md/#condition-listdict) cats can obtain on them should be a wide range. Failure outcomes on border patrols that don't cause injury should be rare. You are encouraged to apply minor injuries even on success outcome. The same guidelines apply to [killing cats](patrol_outcome.md/#death-listdict) on this patrol type, with the exception that you cannot kill cats on any success outcomes. This is by far the mostly likely patrol type to have cats become [lost](patrol_outcome.md/#lost-listdict) on.
+> Border patrols needs to be the hardest and most dangerous, with a high difficulty for [success chance](#chance-of-success-int).  This is where experienced cats should shine! The [injuries](../textpoolevents/textpoolevent-format.md/#condition-listdict) cats can obtain on them should be a wide range. Failure outcomes on border patrols that don't cause injury should be rare. You are encouraged to apply minor injuries even on success outcome. The same guidelines apply to [killing cats](../textpoolevents/textpoolevent-format.md/#death-listdict) on this patrol type, with the exception that you cannot kill cats on any success outcomes. This is by far the mostly likely patrol type to have cats become [lost](../textpoolevents/textpoolevent-format.md/#lost-listdict) on.
 
-> Herb gathering patrols are of moderate difficulty for [success chance](#chance-of-success-int) (like hunting patrols). Herb gathering patrols are focused on gathering herbs, so successful outcomes must have a [herb reward](patrol_outcome.md/#supplylistdict) under most circumstances. Herb gathering patrols are of medium danger, and the [injuries](patrol_outcome.md/#condition-listdict) cats can obtain on them should either be minor and common (high frequency outcome), moderate and of a mid frequency, or severe and of a low frequency. The same guidelines apply to [killing cats](patrol_outcome.md/#death-listdict) on this patrol type. Herb gathering patrols should be highly seasonal, as not all herbs are available in all seasons, or in the same seasons in different [biomes](../reference/biomes.md). 
+> Herb gathering patrols are of moderate difficulty for [success chance](#chance-of-success-int) (like hunting patrols). Herb gathering patrols are focused on gathering herbs, so successful outcomes must have an [herb reward](../textpoolevents/textpoolevent-format.md/#supplylistdict) under most circumstances. Herb gathering patrols are of medium danger, and the [injuries](../textpoolevents/textpoolevent-format.md/#condition-listdict) cats can obtain on them should either be minor and common (high frequency outcome), moderate and of a mid frequency, or severe and of a low frequency. The same guidelines apply to [killing cats](../textpoolevents/textpoolevent-format.md/#death-listdict) on this patrol type. Herb gathering patrols should be highly seasonal, as not all herbs are available in all seasons, or in the same seasons in different [biomes](../reference/biomes.md). 
 
-> The subtypes of [new_cat](patrol_outcome.md/#required_reputation-dict) and [other_clan](patrol_outcome.md/#required_reputation-dict) patrols should primarily use the type specific success, danger, injuries, death, and rewards of whatever the primary patrol type is. For example, use the success chance for herb gathering patrols if your medicine cat finds an injured kitten. However, a subtype is more likely to move away from the 'normal' setting for that type of patrol as they are by definition unusual examples of that patrol type. Brainstorm with other developers!
+> The subtypes of [new_cat](../textpoolevents/textpoolevent-format.md/#required_reputation-dict) and [other_clan](../textpoolevents/textpoolevent-format.md/#required_reputation-dict) patrols should primarily use the type specific success, danger, injuries, death, and rewards of whatever the primary patrol type is. For example, use the success chance for herb gathering patrols if your medicine cat finds an injured kitten. However, a subtype is more likely to move away from the 'normal' setting for that type of patrol as they are by definition unusual examples of that patrol type. Brainstorm with other developers!
 
 ***
 
@@ -515,7 +518,7 @@ Constrains the event to only occur is the specified relationships exist. Multipl
 
 
 #### patrol_art: str
->The name of displayed patrol art file, without any file extension (no .png).
+>The name of displayed patrol art file, without any file extension (no .png). If you would like this to be art of the POI, you can just enter `"POI"` as the art file.
 >
 > Example: "patrol_art": "bord_general_intro",
 
@@ -531,14 +534,14 @@ Constrains the event to only occur is the specified relationships exist. Multipl
 ***
 
 
-#### intro_text: str
->The text that displays when the patrol first starts.
+#### intro_strings: list[str]
+>The text that displays when the patrol first starts. You can add multiple options to this list and a random one will be chosen to be displayed.
 
 
 ***
 
-#### decline_text: str
->The text that displays if the patrol is declined (do not proceed)
+#### decline_strings: list[str]
+>The text that displays if the patrol is declined (do not proceed.) You can add multiple options to this list and a random one will be chosen to be displayed.
 
 
 ***

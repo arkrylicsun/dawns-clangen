@@ -97,6 +97,11 @@ class TestNewCatCreation(unittest.TestCase):
                 [r for r in [*CatRank] if r.is_any_clancat_rank()],
                 msg=f"Cat was not assigned correctly as a clancat rank.",
             )
+            self.assertEqual(
+                test_cat.status.group,
+                CatGroup.OTHER_CLAN,
+                msg=f"Cat was not assigned correctly as an other clan cat.",
+            )
 
         # test that group IDs are being given correctly
         group_list = [
@@ -243,7 +248,7 @@ class TestNewCatCreation(unittest.TestCase):
             # test male works
             option_dict = InvolvedCatDict(
                 can_create_new_cat={},
-                gender="male",
+                gender=["male"],
             )
 
             cat_list = updated_create_new_cat(
@@ -259,7 +264,7 @@ class TestNewCatCreation(unittest.TestCase):
             # test female works
             option_dict = InvolvedCatDict(
                 can_create_new_cat={},
-                gender="female",
+                gender=["female"],
             )
 
             cat_list = updated_create_new_cat(
@@ -276,7 +281,7 @@ class TestNewCatCreation(unittest.TestCase):
             set_clan_setting("same sex birth", False)
             option_dict = InvolvedCatDict(
                 can_create_new_cat={},
-                gender="can_birth",
+                gender=["can_birth"],
             )
 
             cat_list = updated_create_new_cat(
@@ -291,8 +296,12 @@ class TestNewCatCreation(unittest.TestCase):
             )
 
     def test_mate_assignment(self):
-        mate1 = TestCatFactory.create_cat(status_dict=StatusDict(rank=CatRank.LONER))
-        mate2 = TestCatFactory.create_cat(status_dict=StatusDict(rank=CatRank.LONER))
+        mate1 = TestCatFactory.create_cat(
+            status_dict=StatusDict(rank=CatRank.LONER), moons=50
+        )
+        mate2 = TestCatFactory.create_cat(
+            status_dict=StatusDict(rank=CatRank.LONER), moons=50
+        )
 
         with self.subTest("Testing mate assignments"):
             # test that a single mate can be assigned
@@ -341,6 +350,43 @@ class TestNewCatCreation(unittest.TestCase):
                     0,
                     msg="Mate was added, but wasn't given a relationship!",
                 )
+
+        with self.subTest(
+            "Test that newly created mate is appropriate age (blank constraints)"
+        ):
+            option_dict = InvolvedCatDict(
+                can_create_new_cat=CanCreateNewCatDict(assign_mate=["m_c"]),
+            )
+
+            cat_list = updated_create_new_cat(
+                option_dict, involved_cats={"m_c": mate1}, other_clan=self.other_clan
+            )
+            test_cat = cat_list[0]
+
+            self.assertEqual(
+                mate1.age,
+                test_cat.age,
+                msg=f"Mate was generated without a matching age.",
+            )
+
+        with self.subTest(
+            "Test that newly created mate is appropriate age (clancat constraints)"
+        ):
+            option_dict = InvolvedCatDict(
+                can_create_new_cat=CanCreateNewCatDict(assign_mate=["m_c"]),
+                status=["clancat"],
+            )
+
+            cat_list = updated_create_new_cat(
+                option_dict, involved_cats={"m_c": mate1}, other_clan=self.other_clan
+            )
+            test_cat = cat_list[0]
+
+            self.assertEqual(
+                mate1.age,
+                test_cat.age,
+                msg=f"Mate was generated without a matching age.",
+            )
 
     def test_stat_assignment(self):
         # test that a trait can be chosen
@@ -469,7 +515,7 @@ class TestNewCatCreation(unittest.TestCase):
 
             self.assertIn(
                 "sore",
-                test_cat.injuries,
+                test_cat.temporary_conditions,
                 msg=f"Sore was not assigned correctly as an injury.",
             )
 
@@ -486,7 +532,7 @@ class TestNewCatCreation(unittest.TestCase):
 
             self.assertIn(
                 "greencough",
-                test_cat.illnesses,
+                test_cat.temporary_conditions,
                 msg=f"Greencough was not assigned correctly as an illness.",
             )
 
@@ -494,7 +540,7 @@ class TestNewCatCreation(unittest.TestCase):
         with self.subTest("Testing non-congenital perm condition application"):
             option_dict = InvolvedCatDict(
                 can_create_new_cat={},
-                health=HealthDict(condition=["crooked jaw"], must_be_congenital=False),
+                health=HealthDict(condition=["crooked_jaw"], must_be_congenital=False),
             )
 
             cat_list = updated_create_new_cat(
@@ -503,18 +549,18 @@ class TestNewCatCreation(unittest.TestCase):
             test_cat: Cat = cat_list[0]
 
             self.assertIn(
-                "crooked jaw",
-                test_cat.permanent_condition,
-                msg=f"crooked jaw was not assigned correctly as a perm condition.",
+                "crooked_jaw",
+                test_cat.permanent_conditions,
+                msg=f"crooked_jaw was not assigned correctly as a perm condition.",
             )
             self.assertFalse(
-                test_cat.permanent_condition["crooked jaw"]["born_with"],
-                msg=f"crooked jaw was not assigned correctly as non-congenital.",
+                test_cat.get_condition("crooked_jaw").is_congenital,
+                msg=f"crooked_jaw was not assigned correctly as non-congenital.",
             )
         with self.subTest("Testing congenital perm condition application"):
             option_dict = InvolvedCatDict(
                 can_create_new_cat={},
-                health=HealthDict(condition=["crooked jaw"], must_be_congenital=True),
+                health=HealthDict(condition=["crooked_jaw"], must_be_congenital=True),
             )
 
             cat_list = updated_create_new_cat(
@@ -523,12 +569,12 @@ class TestNewCatCreation(unittest.TestCase):
             test_cat: Cat = cat_list[0]
 
             self.assertIn(
-                "crooked jaw",
-                test_cat.permanent_condition,
+                "crooked_jaw",
+                test_cat.permanent_conditions,
                 msg=f"crooked jaw was not assigned correctly as a perm condition.",
             )
             self.assertTrue(
-                test_cat.permanent_condition["crooked jaw"]["born_with"],
+                test_cat.get_condition("crooked_jaw").is_congenital,
                 msg=f"crooked jaw was not assigned correctly as non-congenital.",
             )
         # test scar application for missing limbs
@@ -537,7 +583,7 @@ class TestNewCatCreation(unittest.TestCase):
         ):
             option_dict = InvolvedCatDict(
                 can_create_new_cat={},
-                health=HealthDict(condition=["lost a leg"]),
+                health=HealthDict(condition=["lost_leg"]),
             )
 
             cat_list = updated_create_new_cat(
@@ -548,7 +594,7 @@ class TestNewCatCreation(unittest.TestCase):
             self.assertIn(
                 "NOPAW",
                 test_cat.pelt.scars,
-                msg=f"NOPAW was not assigned correctly as a scar for lost a leg.",
+                msg=f"NOPAW was not assigned correctly as a scar for lost_a_leg.",
             )
 
     def test_backstory_assignment(self):

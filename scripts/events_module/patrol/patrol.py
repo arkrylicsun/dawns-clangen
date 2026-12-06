@@ -4,45 +4,40 @@ import logging
 import random
 import statistics
 from os.path import exists as path_exists
-from random import choice, randint, choices
-from typing import List, Tuple, Optional, Union, Literal, TypedDict
+from random import choice, randint, choices, sample
+from typing import List, Tuple, Optional, Union, TypedDict
 
 import pygame
 
 from scripts.cat.cats import Cat
-from scripts.cat_relations.enums import RelType
 from scripts.cat.enums import CatAge, CatRank, CatCompatibility
+from scripts.cat_relations.enums import RelType
 from scripts.clan import get_temper_alignment
+from scripts.clan_resources.point_of_interest import get_poi_from_constraints
 from scripts.config import get_config
 from scripts.events_module.consequences import gather_cat_objects
 from scripts.events_module.event_filters import (
     check_relationship_value,
     get_personality_compatibility,
-    event_for_poi,
-    check_rel_constraint_groups,
 )
-from scripts.events_module.patrol.create_new_cat import updated_create_new_cat
 from scripts.events_module.patrol.enums import PatrolChoice
 from scripts.events_module.patrol.generate_patrol_list import (
     get_patrol_list,
     will_allow_outsider_patrols,
 )
 from scripts.events_module.patrol.patrol_event import PatrolEvent
-from scripts.events_module.text_pool_event import handle_consequences
-from scripts.events_module.text_pool_event.check_general_constraints import (
-    passes_general_constraints,
-)
-from scripts.events_module.text_pool_event.event_retrieval import get_valid_event
-from scripts.events_module.text_pool_event.find_involved_cats import find_cats
-from scripts.events_module.text_pool_event.text_pool_event import TextPoolEvent
-from scripts.game_structure import constants
-from scripts.game_structure.game.settings import game_setting_get
-from scripts.game_structure import game
 from scripts.events_module.text_adjust import (
     event_text_adjust,
 )
+from scripts.events_module.text_pool_event import handle_consequences
+from scripts.events_module.text_pool_event.event_retrieval import (
+    get_valid_event,
+    get_valid_event_ignoring_constraints,
+)
+from scripts.events_module.text_pool_event.text_pool_event import TextPoolEvent
+from scripts.game_structure import game
+from scripts.game_structure.game.settings import game_setting_get
 from scripts.special_dates import SpecialDate, is_today
-
 
 logger = logging.getLogger(__name__)
 
@@ -61,8 +56,6 @@ def get_patrol_temperament(patrol_cats: list, patrol_leader=None) -> tuple[str, 
             weight = 2
         else:  # medicine cat and all others
             weight = 1
-        if patrol_leader is not None and cat == patrol_leader:
-            weight += 1
 
         sociability += [cat.personality.sociability] * weight
         aggression += [cat.personality.aggression] * weight
@@ -97,6 +90,7 @@ class Patrol:
         self.outcome_cats: TypedDict(
             "outcome_cats", {"success": dict[str, Cat], "failure": dict[str, Cat]}
         ) = {"success": {}, "failure": {}}
+        self.chosen_poi = None
 
     def begin_patrol(self, patrol_cats: List[Cat], patrol_type: str) -> str:
         """
@@ -104,7 +98,7 @@ class Patrol:
         :param patrol_cats: All cats that have been chosen for this patrol
         :param patrol_type: Type of patrol
         """
-        self.debug_patrol_id = get_config("patrol_generation.debug_ensure_patrol_id")
+        self.debug_patrol_id = get_config("patrol_generation.debug_ensure.patrol_id")
 
         print("PATROL START ---------------------------------------------------")
 
@@ -123,20 +117,29 @@ class Patrol:
             self.other_clan = None
 
         # Find valid patrol
-        self.patrol_event = self._get_possible_patrol(patrol_type)
+        self._load_patrols_and_set_patrol(patrol_type)
+        self._create_needed_cats()
+
+        if self.patrol_event.poi:
+            self.chosen_poi = get_poi_from_constraints(
+                self.patrol_event.poi.get("name"),
+                self.patrol_event.poi.get("tags"),
+                self.patrol_event.poi.get("category"),
+            )
 
         # Return text adjusted patrol intro
         return event_text_adjust(
             Cat,
-            self.patrol_event.intro_text,
+            choice(self.patrol_event.intro_strings),
             involved_cat_dict=self.involved_cats,
             clan=game.clan,
             other_clan=self.other_clan,
+            chosen_poi=self.chosen_poi,
         )
 
     def proceed_patrol(
         self, path: PatrolChoice = PatrolChoice.PROCEED
-    ) -> Tuple[str, str, list, pygame.Surface | None]:
+    ) -> Tuple[str, str, dict, pygame.Surface | None]:
         """Proceed the patrol to the next step."""
 
         if path == PatrolChoice.DECLINE:
@@ -147,25 +150,36 @@ class Patrol:
                 return (
                     event_text_adjust(
                         Cat,
-                        self.patrol_event.decline_text,
+                        choice(self.patrol_event.decline_strings),
                         involved_cat_dict=self.involved_cats,
                         clan=game.clan,
                         other_clan=self.other_clan,
+                        chosen_poi=self.chosen_poi,
                     ),
                     "",
-                    [],
+                    {},
                     None,
                 )
             else:
-                return "Error - no event chosen", "", [], None
+                return "Error - no event chosen", "", {}, None
 
         return self.determine_outcome(antagonize=(path == PatrolChoice.ANTAGONIZE))
+
+    def _create_needed_cats(self):
+        """
+        Creates needed cats for the patrol start.  In its own function for unit testing purposes.
+        """
+        handle_consequences.create_needed_cats(
+            self.patrol_event, self.involved_cats, self.other_clan
+        )
 
     def _add_patrol_cats(self, patrol_cats: List[Cat]) -> None:
         """
         Sorts and categorizes patrol cats, then determines a patrol leader.
         :param patrol_cats: list of cats which are on the patrol
         """
+        self.involved_cats.clear()
+
         # ADD TO PATROL_CATS
 
         self.patrol_cats = patrol_cats
@@ -234,13 +248,19 @@ class Patrol:
 
         self.involved_cats["p_l"] = possible_leads[-1]
         self.involved_cats["patrol_cats"] = patrol_cats
+        # some_patrol will be a random assortment of the patrol cats, but not 1 nor all
+        if len(patrol_cats) >= 3:
+            self.involved_cats["some_patrol"] = sample(
+                patrol_cats,
+                k=randint(min(2, len(patrol_cats)), min(5, len(patrol_cats) - 1)),
+            )
 
         print("Patrol Leader:", str(self.involved_cats["p_l"].name))
 
-    def _get_possible_patrol(
+    def _load_patrols_and_set_patrol(
         self,
         patrol_type: str,
-    ) -> PatrolEvent:
+    ):
         # ---------------------------------------------------------------------------- #
         #                                LOAD RESOURCES                                #
         # ---------------------------------------------------------------------------- #
@@ -277,27 +297,21 @@ class Patrol:
                 "DEBUG: requested patrol not present (check spelling/mismatched season, biome, patrol type, new cat flag, other clan relations, disaster setting)"
             )
 
-        # DEBUG - NO FILTER
         # This is a debug option, this allows you to remove any constraints of a patrol regarding location, session, biomes, etc.
-        if constants.CONFIG["patrol_generation"][
-            "debug_override_patrol_stat_requirements"
-        ]:
-            if self.debug_patrol_id:
-                chosen_patrol = [
-                    p for p in patrol_list if p.event_id == self.debug_patrol_id
-                ][0]
-            else:
-                chosen_patrol = choice(patrol_list)
+        if get_config(
+            "patrol_generation.debug_ensure.override_patrol_stat_requirements"
+        ):
             print(
-                "All patrol filters regarding location, session, etc. have been removed."
+                f"All patrol filters regarding location, session, etc. have been removed for {self.debug_patrol_id}."
             )
-        # FILTER PATROLS when no debug set
-        else:
-            chosen_patrol = self._filter_patrols(patrol_list, patrol_type)
 
-        return chosen_patrol
+        chosen_patrol = self._filter_and_set_patrol(patrol_list, patrol_type)
 
-    def _decide_if_romantic(self, romantic_event: Optional[PatrolEvent]) -> bool:
+        self.patrol_event = chosen_patrol
+
+    def _decide_if_romantic(
+        self, romantic_event: Optional[PatrolEvent], involved_cats: dict
+    ) -> bool:
         """
         Finds the chance of this patrol being romantic based on the cats involved and their current relationship with each other
         :return: True if patrol should be romantic, False otherwise
@@ -306,6 +320,9 @@ class Patrol:
         if not romantic_event:
             print("No romantic event")
             return False
+
+        if romantic_event == self.debug_patrol_id:
+            return True
 
         chance_of_romance_patrol = get_config(
             "patrol_generation.chance_of_romance_patrol"
@@ -318,10 +335,10 @@ class Patrol:
                     Cat,
                     block["cats_from"],
                     event=self,
-                    involved_cats=self.involved_cats,
+                    involved_cats=involved_cats,
                 )
                 cats_to = gather_cat_objects(
-                    Cat, block["cats_to"], event=self, involved_cats=self.involved_cats
+                    Cat, block["cats_to"], event=self, involved_cats=involved_cats
                 )
                 # now affect the chance depending on the compatibility
                 for c in cats_from:
@@ -353,28 +370,36 @@ class Patrol:
         print("final romance chance:", chance_of_romance_patrol)
         return not int(random.random() * chance_of_romance_patrol)
 
-    def _filter_patrols(
+    def _filter_and_set_patrol(
         self,
         possible_patrols: List[PatrolEvent],
         patrol_type: str,
     ) -> PatrolEvent:
         # GET POSSIBLE PATROLS
-        # run the first set of really basic constraint filtering, just to get our base of valid patrols
+        # filter for type initially
         possible_patrols = [
             p
             for p in possible_patrols
-            if self._patrol_pass_basic_constraints(
+            if self._check_patrol_type(
                 p, patrol_type, is_debug_patrol=p.event_id == self.debug_patrol_id
             )
         ]
-        # make sure the hunting patrols are balanced
+        # make sure the hunting and herb patrols are balanced
         if patrol_type == "hunting" and not self.debug_patrol_id:
-            possible_patrols = self.balance_hunting(possible_patrols)
+            possible_patrols = self._balance_hunting(possible_patrols)
+        if patrol_type == "herb_gathering" and not self.debug_patrol_id:
+            possible_patrols = self._balance_herbs(possible_patrols)
 
         # separate into the two lists
         normal_patrols: list[PatrolEvent] = []
         romantic_patrols: list[PatrolEvent] = []
         for p in possible_patrols:
+            if get_config(
+                "patrol_generation.debug_ensure.override_patrol_stat_requirements"
+            ):
+                normal_patrols.append(p)
+                continue
+
             if "romance" in p.tags:
                 romantic_patrols.append(p)
             else:
@@ -388,36 +413,31 @@ class Patrol:
         chosen_patrol: Optional[PatrolEvent] = None
 
         # first we see if we can get a romantic patrol
-        if romantic_patrols and not self.debug_patrol_id:
-            chosen_patrol = self._get_valid_patrol(
+        if romantic_patrols:
+            chosen_patrol = self._set_valid_patrol(
                 romantic_patrols.copy(), find_romance=True
             )
 
         # if no romantic patrol possible, we get a normal one!
         if not chosen_patrol:
-            chosen_patrol = self._get_valid_patrol(
+            chosen_patrol = self._set_valid_patrol(
                 normal_patrols.copy(), find_romance=False
             )
             if not chosen_patrol:
                 raise Exception(
-                    "ERROR: No patrols could be found, even after resetting the used patrol list."
+                    f"ERROR: No patrols could be found for type: {patrol_type}, even after resetting the used patrol list."
                 )
 
         return chosen_patrol
 
-    def _clear_used_and_retry(
-        self, possible_patrols: List[PatrolEvent], find_romance: bool = False
-    ):
-        """
-        Clears used patrols and attempts to get a new valid patrol
-        """
-        Patrol.used_patrols["romance" if find_romance else "normal"].clear()
-
-        return self._get_valid_patrol(possible_patrols, find_romance)
-
-    def _get_valid_patrol(
+    def _set_valid_patrol(
         self, possible_patrols: List[PatrolEvent], find_romance: bool = False
     ) -> Optional[PatrolEvent]:
+        """
+        Finds a valid patrol
+        If one if found, sets the patrol event and involved cats,
+            and returns the patrol event.
+        """
         chosen_patrol = None
         patrols_to_test = [
             p
@@ -425,20 +445,28 @@ class Patrol:
             if p.event_id
             not in Patrol.used_patrols["romance" if find_romance else "normal"]
         ]
+        involved_cats = self.involved_cats.copy()
+        ignore_constraints = get_config(
+            "patrol_generation.debug_ensure.override_patrol_stat_requirements"
+        )
         while not chosen_patrol:
-            chosen_patrol, involved_cats = get_valid_event(
-                primary_cat=self.involved_cats["p_l"],
-                involved_cats=self.involved_cats,
-                interactable_cats=[
-                    c
-                    for c in self.involved_cats["patrol_cats"]
-                    if c != self.involved_cats["p_l"]
-                ],
-                possible_events=patrols_to_test,
-                other_clan=self.other_clan,
-                ensured_id=self.debug_patrol_id,
-                general_constraints_active=False,
-            )
+            if ignore_constraints:
+                chosen_patrol, involved_cats = get_valid_event_ignoring_constraints(
+                    involved_cats=self.involved_cats,
+                    interactable_cats=self.involved_cats["patrol_cats"],
+                    possible_events=patrols_to_test,
+                    other_clan=self.other_clan,
+                    ensured_id=self.debug_patrol_id,
+                )
+            else:
+                chosen_patrol, involved_cats = get_valid_event(
+                    primary_cat=self.involved_cats["p_l"],
+                    involved_cats=self.involved_cats,
+                    interactable_cats=self.involved_cats["patrol_cats"],
+                    possible_events=patrols_to_test,
+                    other_clan=self.other_clan,
+                    ensured_id=self.debug_patrol_id,
+                )
             if not chosen_patrol:
                 if not Patrol.used_patrols["romance" if find_romance else "normal"]:
                     # No patrols found even after resetting used patrols.
@@ -446,62 +474,34 @@ class Patrol:
                     return None
 
                 # if we couldn't find a patrol, then we need to clear the used_patrols and try again
-                chosen_patrol = self._clear_used_and_retry(
-                    possible_patrols, find_romance=find_romance
-                )
-            else:
-                # otherwise, let's set our involved cats and move on with this patrol!
-                self.involved_cats = involved_cats
+                Patrol.used_patrols["romance" if find_romance else "normal"].clear()
+                patrols_to_test = possible_patrols.copy()
 
         if find_romance:
-            if not self._decide_if_romantic(chosen_patrol):
+            if not self._decide_if_romantic(chosen_patrol, involved_cats):
                 return None
             Patrol.used_patrols["romance"].append(chosen_patrol.event_id)
         else:
             Patrol.used_patrols["normal"].append(chosen_patrol.event_id)
 
+        self.patrol_event = chosen_patrol
+        self.involved_cats = involved_cats
         return chosen_patrol
 
-    def _patrol_pass_basic_constraints(
-        self, patrol: PatrolEvent, patrol_type: str, is_debug_patrol: bool
+    @staticmethod
+    def _check_patrol_type(
+        patrol: PatrolEvent, patrol_type: str, is_debug_patrol: bool
     ) -> bool:
+        if get_config(
+            "patrol_generation.debug_ensure.override_patrol_stat_requirements"
+        ):
+            return True
+
         # CHECK PATROL TYPE
         if patrol_type not in patrol.types:
             if is_debug_patrol:
                 print("DEBUG: requested patrol does not meet constraints (patrol type)")
             return False
-
-        # CHECK GENERAL
-        if not passes_general_constraints(
-            patrol,
-            self.involved_cats["p_l"],
-            self.involved_cats,
-            self.other_clan,
-            is_debug_patrol,
-        ):
-            return False
-
-        # CHECK POI
-        if not event_for_poi(patrol.poi):
-            if is_debug_patrol:
-                print("DEBUG: requested patrol does not meet constraints (PoI)")
-            return False
-
-        # CHECK NEEDED HERBS
-        if patrol_type == "herb_gathering":
-            # skip this if it's a debug patrol
-            if is_debug_patrol:
-                return True
-
-            target_herbs = game.clan.herb_supply.sorted_by_need
-
-            # if any herb can happen, then we return True
-            if "random_herbs" in patrol.herbs_given:
-                return True
-
-            # if the patrol is not able to give herbs we need, we return False
-            if not set(patrol.herbs_given).intersection(set(target_herbs)):
-                return False
 
         return True
 
@@ -514,6 +514,10 @@ class Patrol:
         :return: success outcome, failure outcome
         """
 
+        ignore_constraints = get_config(
+            "patrol_generation.debug_ensure.override_patrol_stat_requirements"
+        )
+
         # find which set of outcomes we'll be using based on if the player choose to antagonize
         if antagonize:
             success_outcomes = self.patrol_event.antag_success_outcomes
@@ -522,19 +526,37 @@ class Patrol:
             success_outcomes = self.patrol_event.success_outcomes
             fail_outcomes = self.patrol_event.fail_outcomes
 
+        debug_outcome = None
+        if self.debug_patrol_id:
+            # outcomes generate an ID based off their parent
+            # it looks like {patrol_id}_{type of outcome}{index}
+            outcome_index = get_config("patrol_generation.debug_ensure.outcome_index")
+            outcome_type = get_config("patrol_generation.debug_ensure.outcome_type")
+            debug_outcome = f"{self.debug_patrol_id}{'_antag' if antagonize else ''}{'_success' if outcome_type else '_fail'}{outcome_index}"
+
         # we'll get an outcome for both success and failure
         # FIND SUCCESS
-        chosen_success, self.outcome_cats["success"] = get_valid_event(
-            primary_cat=self.involved_cats["p_l"],
-            involved_cats=self.involved_cats,
-            interactable_cats=[
-                c
-                for c in self.involved_cats["patrol_cats"]
-                if c != self.involved_cats["p_l"]
-            ],
-            possible_events=success_outcomes,
-            other_clan=self.other_clan,
-        )
+        if ignore_constraints:
+            (
+                chosen_success,
+                self.outcome_cats["success"],
+            ) = get_valid_event_ignoring_constraints(
+                involved_cats=self.involved_cats,
+                interactable_cats=self.involved_cats["patrol_cats"],
+                possible_events=success_outcomes,
+                other_clan=self.other_clan,
+                ensured_id=debug_outcome,
+            )
+        else:
+            chosen_success, self.outcome_cats["success"] = get_valid_event(
+                primary_cat=self.involved_cats["p_l"],
+                involved_cats=self.involved_cats,
+                interactable_cats=self.involved_cats["patrol_cats"],
+                possible_events=success_outcomes,
+                other_clan=self.other_clan,
+                chosen_poi=self.chosen_poi if self.chosen_poi else None,
+                ensured_id=debug_outcome,
+            )
 
         if not chosen_success:
             raise Exception(
@@ -542,17 +564,27 @@ class Patrol:
             )
 
         # FIND FAILURE
-        chosen_failure, self.outcome_cats["failure"] = get_valid_event(
-            primary_cat=self.involved_cats["p_l"],
-            involved_cats=self.involved_cats,
-            interactable_cats=[
-                c
-                for c in self.involved_cats["patrol_cats"]
-                if c != self.involved_cats["p_l"]
-            ],
-            possible_events=fail_outcomes,
-            other_clan=self.other_clan,
-        )
+        if ignore_constraints:
+            (
+                chosen_failure,
+                self.outcome_cats["failure"],
+            ) = get_valid_event_ignoring_constraints(
+                involved_cats=self.involved_cats,
+                interactable_cats=self.involved_cats["patrol_cats"],
+                possible_events=fail_outcomes,
+                other_clan=self.other_clan,
+                ensured_id=debug_outcome,
+            )
+        else:
+            chosen_failure, self.outcome_cats["failure"] = get_valid_event(
+                primary_cat=self.involved_cats["p_l"],
+                involved_cats=self.involved_cats,
+                interactable_cats=self.involved_cats["patrol_cats"],
+                possible_events=fail_outcomes,
+                other_clan=self.other_clan,
+                chosen_poi=self.chosen_poi if self.chosen_poi else None,
+                ensured_id=debug_outcome,
+            )
         if not chosen_failure:
             raise Exception(
                 f"Valid fail outcome could not be found for {self.patrol_event.event_id}"
@@ -560,47 +592,9 @@ class Patrol:
 
         return chosen_success, chosen_failure
 
-    def _check_outcome_constraints(
-        self, outcome: TextPoolEvent, outcome_type: Literal["success", "failure"]
-    ) -> bool:
-        """
-        Checks the outcome constraints and attempts to find appropriate cats. If the outcome is valid and cats are
-        found, the cats will be added to the matching `self.outcome_cats` dict
-        :param outcome: outcome to check
-        :param outcome_type: the outcome_cats dict that the valid cats should be added to
-        """
-        # BASICS
-        if not passes_general_constraints(
-            outcome, self.involved_cats["p_l"], self.involved_cats
-        ):
-            return False
-
-        # CATS
-        outside_cats = [
-            c
-            for c in Cat.all_cats_list
-            if (c.status.is_other_clancat or c.status.is_outsider) and not c.dead
-        ]
-        temp_involved_cats = self.involved_cats.copy()
-
-        temp_involved_cats = find_cats(
-            interactable_cats=temp_involved_cats["patrol_cats"],
-            involved_cats=temp_involved_cats,
-            outside_cats=outside_cats,
-            event=outcome,
-            other_clan=self.other_clan,
-        )
-        if not temp_involved_cats:
-            return False
-
-        # if we're here, then we must have found all our cats!
-        self.outcome_cats[outcome_type] = temp_involved_cats
-
-        return True
-
     def determine_outcome(
         self, antagonize=False
-    ) -> Tuple[str, str, list, pygame.Surface | None]:
+    ) -> Tuple[str, str, dict, pygame.Surface | None]:
         if self.patrol_event is None:
             raise Exception("No patrol event supplied")
 
@@ -608,7 +602,15 @@ class Patrol:
 
         chosen_outcome, success = self.calculate_success(success_outcome, fail_outcome)
 
+        if not self.chosen_poi and chosen_outcome.poi:
+            self.chosen_poi = get_poi_from_constraints(
+                chosen_outcome.poi.get("name"),
+                chosen_outcome.poi.get("tags"),
+                chosen_outcome.poi.get("category"),
+            )
+
         print(f"PATROL ID: {self.patrol_event.event_id} | SUCCESS: {success}")
+        print(f"Success Outcome: {success_outcome} | Failure Outcome: {fail_outcome}")
         print(
             f"Patrol Frequency: {self.patrol_event.frequency} | Patrol Weight: {self.patrol_event.weight}"
         )
@@ -616,12 +618,25 @@ class Patrol:
             f"Outcome Frequency: {chosen_outcome.frequency} | Outcome Weight: {chosen_outcome.weight}"
         )
 
-        # Run the chosen outcome
-        return handle_consequences.execute_outcome(
+        processed_text, results, rel_results = handle_consequences.execute_outcome(
             chosen_outcome,
             self.outcome_cats["success" if success else "failure"],
             self.other_clan,
-        ) + (self.get_patrol_art(chosen_outcome),)
+            self.chosen_poi,
+        )
+        final_results = []
+        for r in results.values():
+            # filter out the "empty" values
+            if r:
+                final_results.append(r)
+
+        # Run the chosen outcome
+        return (
+            processed_text,
+            "\n".join(final_results),
+            rel_results,
+            self.get_patrol_art(chosen_outcome),
+        )
 
     def calculate_success(
         self, success_outcome: TextPoolEvent, fail_outcome: TextPoolEvent
@@ -657,7 +672,10 @@ class Patrol:
         for abbr, constraints in success_outcome.involved_cats.items():
             # if this is present, then we know a cat must fulfill it
             if stat_block := constraints.get("stat"):
-                cat = self.outcome_cats["success"][abbr]
+                cat = self.outcome_cats["success"].get(abbr)
+                if not cat:
+                    # likely an n_c cat that hasn't been made yet
+                    continue
                 if "skill" in stat_block:
                     success_chance += get_config(
                         "patrol_generation.skill_cat_modifier"
@@ -674,12 +692,8 @@ class Patrol:
         success = int(random.random() * 120) < success_chance
 
         # This is a debug option, this will forcefully change the outcome of a patrol
-        if isinstance(
-            constants.CONFIG["patrol_generation"]["debug_ensure_patrol_outcome"], bool
-        ):
-            success = constants.CONFIG["patrol_generation"][
-                "debug_ensure_patrol_outcome"
-            ]
+        if isinstance(get_config("patrol_generation.debug_ensure.outcome_type"), bool):
+            success = get_config("patrol_generation.debug_ensure.outcome_type")
             # Logging
             print(
                 f"The outcome of {self.patrol_event.event_id} was altered to {success}"
@@ -687,7 +701,9 @@ class Patrol:
 
         return success_outcome if success else fail_outcome, success
 
-    def balance_hunting(self, possible_patrols: list[PatrolEvent]) -> list[PatrolEvent]:
+    def _balance_hunting(
+        self, possible_patrols: list[PatrolEvent]
+    ) -> list[PatrolEvent]:
         """
         Check which prey amount we want to allow this clan to get and filter the possible_patrols accordingly to ensure
         they only have patrols where that amount is possible.
@@ -703,38 +719,28 @@ class Patrol:
             if not game.clan.override_biome
             else game.clan.override_biome
         )
-        prey_sizes = ["tiny", "small", "medium", "large", "huge"]
+        outcome_prey_sizes = ["tiny", "small", "medium", "large", "huge"]
         prey_size_random_weights = get_config(
             f"prey.patrol_balance.{biome}.{game.clan.current_season}"
         )
 
-        chosen_prey_size = choices(prey_sizes, weights=prey_size_random_weights)[0]
+        chosen_prey_size = choices(
+            outcome_prey_sizes, weights=prey_size_random_weights
+        )[0]
         print(f"chosen filter prey size: {chosen_prey_size}")
 
         # filter all possible patrols depending on the needed prey size
         for patrol in possible_patrols:
-            # count how many outcomes award each prey size
-            prey_size_to_outcome_amounts = {}
+            outcome_prey_sizes = set()
             for outcome in patrol.success_outcomes:
                 if outcome.supply:
                     for block in outcome.supply:
                         if block["type"] != "freshkill":
                             continue
                         outcome_prey_size = block["adjust"].replace("increase_", "")
-                        if outcome_prey_size not in prey_size_to_outcome_amounts:
-                            prey_size_to_outcome_amounts[outcome_prey_size] = 0
-                        prey_size_to_outcome_amounts[outcome_prey_size] += 1
+                        outcome_prey_sizes.add(outcome_prey_size)
 
-            # get the prey size with the most outcomes
-            most_prey_size = ""
-            max_occurrences = 0
-            for size, amount in prey_size_to_outcome_amounts.items():
-                if amount >= max_occurrences:
-                    most_prey_size = size
-                    max_occurrences = amount
-
-            # if the most often awarded prey size matches the one we want, then we allow this patrol through
-            if chosen_prey_size == most_prey_size:
+            if chosen_prey_size in outcome_prey_sizes:
                 filtered_patrols.append(patrol)
             elif self.debug_patrol_id and self.debug_patrol_id == patrol.event_id:
                 print(
@@ -748,6 +754,25 @@ class Patrol:
             return possible_patrols
 
         return filtered_patrols
+
+    @staticmethod
+    def _balance_herbs(possible_patrols: list[PatrolEvent]) -> list[PatrolEvent]:
+        """
+        Finds and returns patrols that add herbs the medicine cats are currently looking for
+        """
+        target_herbs = game.clan.herb_supply.sorted_by_need
+
+        allowed_patrols = []
+        for patrol in possible_patrols:
+            # if any herb can happen, then we return True
+            if "random_herbs" in patrol.herbs_given:
+                allowed_patrols.append(patrol)
+
+            # if the patrol is not able to give herbs we need, we return False
+            if set(patrol.herbs_given).intersection(set(target_herbs)):
+                allowed_patrols.append(patrol)
+
+        return allowed_patrols
 
     def get_patrol_art(self, outcome: TextPoolEvent = None) -> Optional[pygame.Surface]:
         """Return's patrol art surface"""
@@ -767,6 +792,8 @@ class Patrol:
             file_name = (
                 self.patrol_event.patrol_art if not outcome else outcome.outcome_art
             )
+            if file_name == "POI":
+                file_name = f"backgrounds/poi_{self.chosen_poi}"
 
         if not isinstance(file_name, str) or not path_exists(
             f"{root_dir}{file_name}.png"

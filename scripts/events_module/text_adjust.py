@@ -1,8 +1,8 @@
+import logging
 import re
 from math import floor
 from random import choice, sample, randint
-from typing import Type, List, TYPE_CHECKING, Union
-import logging
+from typing import Type, List, TYPE_CHECKING
 
 import i18n
 import pygame
@@ -16,11 +16,6 @@ from scripts.cat.pronouns import (
 )
 from scripts.cat.sprites.load_sprites import sprites
 from scripts.clan_package.get_clan_cats import find_alive_cats_with_rank
-from scripts.clan_resources.point_of_interest import (
-    get_random_poi_by_tag,
-    get_random_poi_by_category,
-    get_poi_names_set,
-)
 from scripts.game_structure import localization, game
 from scripts.game_structure.game import switch_get_value, Switch
 from scripts.game_structure.localization import load_lang_resource, get_lang_config
@@ -76,8 +71,6 @@ def pronoun_repl(m, cat_pronouns_dict, raise_exception=False):
                         raise e
                     continue
             d = determine_plural_pronouns(catlist)
-        elif inner_details[0].upper() == "POI":
-            return poi_repl(inner_details)
         else:
             try:
                 d = cat_pronouns_dict[inner_details[1]][1]
@@ -125,29 +118,6 @@ def pronoun_repl(m, cat_pronouns_dict, raise_exception=False):
         logger.exception("Failed to find pronoun: " + m.group(1))
         print("Failed to find pronoun:", m.group(1))
         return "error2"
-
-
-def poi_repl(inner_details):
-    """
-    Replaces a point of interest tag with the appropriate POI
-    :param inner_details:
-    :return:
-    """
-    base_string = "points_of_interest."
-    if inner_details[1].upper() == "TAG":
-        base_string += get_random_poi_by_tag(inner_details[2])
-    elif inner_details[1].upper() == "NAME":
-        names = set(inner_details[2].split(","))
-        base_string += (
-            choice(list(names.intersection(get_poi_names_set())))
-            if names.intersection(get_poi_names_set())
-            else "MISSING_POI"
-        )
-    elif inner_details[1].upper() == "CATEGORY":
-        category = inner_details[2].upper()
-        base_string += get_random_poi_by_category(inner_details[2].lower())
-
-    return i18n.t(base_string)
 
 
 def name_repl(m, cat_dict):
@@ -380,6 +350,7 @@ def event_text_adjust(
     clan=None,
     other_clan=None,
     chosen_herb: str = None,
+    chosen_poi: str = None,
 ):
     """
     handles finding abbreviations in the text and replacing them appropriately, returns the adjusted text
@@ -427,7 +398,7 @@ def event_text_adjust(
         if abbr in text:
             if isinstance(cat, list):
                 cat_name = adjust_list_text([str(c.name) for c in cat])
-                text.replace(abbr, cat_name)
+                text = text.replace(abbr, cat_name)
             else:
                 replace_dict[abbr] = (str(cat.name), choice(cat.pronouns))
 
@@ -473,12 +444,12 @@ def event_text_adjust(
         )
         replace_dict["med_name"] = (str(med.name), choice(med.pronouns))
 
-    if "POI" in text:
-        replace_dict["point_of_interest"] = "unused, purely to trigger pronoun_repl"
-
     # assign all names and pronouns
     if replace_dict:
         text = process_text(text, replace_dict)
+
+    if "POI" in text:
+        text = text.replace("POI", i18n.t(f"points_of_interest.{chosen_poi}"))
 
     # multi_cat
     if "multi_cat" in text:
@@ -541,6 +512,27 @@ def event_text_adjust(
         if "given_herb" in text:
             text = text.replace(
                 "given_herb", i18n.t(f"conditions.herbs.{chosen_herb}", count=2)
+            )
+
+    return text
+
+
+def accessory_text_adjust(text: str, acc_dict: dict[str, str]) -> str:
+    """
+    Handles just the accessory text adjust. Used for TextPoolEvents.
+    """
+    for text_abbr, acc_name in acc_dict.items():
+        if f"{text_abbr}_plural" in text:
+            text = text.replace(
+                f"{text_abbr}_plural",
+                i18n.t(f"cat.accessories.{acc_name}", count=2),
+            )
+
+        # acc_singular
+        if f"{text_abbr}_singular" in text:
+            text = text.replace(
+                f"{text_abbr}_singular",
+                i18n.t(f"cat.accessories.{acc_name}", count=1),
             )
 
     return text
@@ -709,17 +701,10 @@ def selective_replace(text, pattern, replacement):
 
 
 def shorten_text_to_fit(
-    name, length_limit, font_size=None, font_type="resources/fonts/NotoSans-Medium.ttf"
+    name, length_limit, font_size=15, font_type="resources/fonts/NotoSans-Medium.ttf"
 ):
     length_limit = length_limit * scripts.game_structure.screen_settings.screen_scale
-    if font_size is None:
-        font_size = 15
-    font_size = floor(font_size * scripts.game_structure.screen_settings.screen_scale)
-
-    if font_type == "clangen":
-        font_type = "resources/fonts/clangen.ttf"
-    # Create the font object
-    font = pygame.font.Font(font_type, font_size)
+    font = _get_font_object(font_size, font_type)
 
     # Add dynamic name lengths by checking the actual width of the text
     total_width = 0
@@ -742,6 +727,23 @@ def shorten_text_to_fit(
         short_name += "..."
 
     return short_name
+
+
+def find_text_width(
+    text, font_size=None, font_type="resources/fonts/NotoSans-Medium.ttf"
+) -> int:
+    font = _get_font_object(font_size, font_type)
+
+    return font.size(text)[0]
+
+
+def _get_font_object(font_size, font_type):
+    font_size = floor(font_size * scripts.game_structure.screen_settings.screen_scale)
+    if font_type == "clangen":
+        font_type = "resources/fonts/clangen.ttf"
+    # Create the font object
+    font = pygame.font.Font(font_type, font_size)
+    return font
 
 
 def relationship_text_adjust(mate_string: str, cat_from, cat_to) -> str:

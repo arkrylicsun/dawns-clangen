@@ -1,5 +1,17 @@
 {
   "$defs": {
+    "Accessory": {
+      "enum": [
+        "collar",
+        "-collar",
+        "wild",
+        "-wild",
+        "plant",
+        "-plant"
+      ],
+      "title": "Accessory",
+      "type": "string"
+    },
     "Age": {
       "enum": [
         "newborn",
@@ -173,6 +185,8 @@
         "-stolenkit2",
         "stolenkit3",
         "-stolenkit3",
+        "stolenkit4",
+        "-stolenkit4",
         "healer_backstories",
         "-healer_backstories",
         "baby_clancat_backstories",
@@ -301,13 +315,16 @@
         },
         "gender": {
           "description": "Constrains the event to only occur if the cat has a certain birth gender. can_birth will allow either female or male cats dependant upon the player's settings",
-          "enum": [
-            "male",
-            "female",
-            "can_birth"
-          ],
+          "items": {
+            "enum": [
+              "male",
+              "female",
+              "can_birth"
+            ],
+            "type": "string"
+          },
           "title": "Gender",
-          "type": "string"
+          "type": "array"
         },
         "group": {
           "description": "Constraints the thought to only happen if the cat is a member of a listed group or a member of no group. This should only be used to dictate what group a new cat is originally part of",
@@ -362,6 +379,14 @@
           "$ref": "#/$defs/NameCheckDict",
           "description": "Constrain per specific name states",
           "title": "Name"
+        },
+        "accessory": {
+          "description": "Constrains the event to only occur if the cat has a listed accessory category",
+          "items": {
+            "$ref": "#/$defs/Accessory"
+          },
+          "title": "Accessory",
+          "type": "array"
         }
       },
       "title": "CatDict",
@@ -399,17 +424,7 @@
         "condition": {
           "description": "List of possible conditions. One condition will be chosen from this list. You can also utilize Injury Pools",
           "items": {
-            "anyOf": [
-              {
-                "$ref": "#/$defs/Injury"
-              },
-              {
-                "$ref": "#/$defs/Illness"
-              },
-              {
-                "$ref": "#/$defs/PermCondition"
-              }
-            ]
+            "$ref": "#/$defs/ConditionEnum"
           },
           "title": "Condition",
           "type": "array"
@@ -440,6 +455,216 @@
       "title": "Condition",
       "type": "object"
     },
+    "ConditionEnum": {
+      "enum": [
+        "seizure",
+        "-seizure",
+        "diarrhea",
+        "-diarrhea",
+        "fleas",
+        "-fleas",
+        "greencough",
+        "-greencough",
+        "kittencough",
+        "-kittencough",
+        "infection",
+        "-infection",
+        "carrionplace_disease",
+        "-carrionplace_disease",
+        "redcough",
+        "-redcough",
+        "running_nose",
+        "-running_nose",
+        "whitecough",
+        "-whitecough",
+        "yellowcough",
+        "-yellowcough",
+        "festering_wound",
+        "-festering_wound",
+        "heat_stroke",
+        "-heat_stroke",
+        "heat_exhaustion",
+        "-heat_exhaustion",
+        "stomachache",
+        "-stomachache",
+        "constant_nightmares",
+        "-constant_nightmares",
+        "grief_stricken",
+        "-grief_stricken",
+        "malnourished",
+        "-malnourished",
+        "starving",
+        "-starving",
+        "sore_throat",
+        "-sore_throat",
+        "tick_fever",
+        "-tick_fever",
+        "breathless_fit",
+        "-breathless_fit",
+        "diarrhea_dehydrated",
+        "-diarrhea_dehydrated",
+        "claw_wound",
+        "-claw_wound",
+        "bite_wound",
+        "-bite_wound",
+        "pregnant",
+        "-pregnant",
+        "cat_bite",
+        "-cat_bite",
+        "beak_bite",
+        "-beak_bite",
+        "snake_bite",
+        "-snake_bite",
+        "rat_bite",
+        "-rat_bite",
+        "tick_bites",
+        "-tick_bites",
+        "blood_loss",
+        "-blood_loss",
+        "broken_jaw",
+        "-broken_jaw",
+        "broken_bone",
+        "-broken_bone",
+        "mangled_leg",
+        "-mangled_leg",
+        "dislocated_joint",
+        "-dislocated_joint",
+        "joint_pain",
+        "-joint_pain",
+        "sprain",
+        "-sprain",
+        "mangled_tail",
+        "-mangled_tail",
+        "bruises",
+        "-bruises",
+        "cracked_pads",
+        "-cracked_pads",
+        "sore",
+        "-sore",
+        "phantom_pain",
+        "-phantom_pain",
+        "scrapes",
+        "-scrapes",
+        "small_cut",
+        "-small_cut",
+        "torn_pelt",
+        "-torn_pelt",
+        "torn_ear",
+        "-torn_ear",
+        "frostbite",
+        "-frostbite",
+        "recovering_from_birth",
+        "-recovering_from_birth",
+        "water_in_lungs",
+        "-water_in_lungs",
+        "burn",
+        "-burn",
+        "severe_burn",
+        "-severe_burn",
+        "shock",
+        "-shock",
+        "lingering_shock",
+        "-lingering_shock",
+        "dangerously_cold",
+        "-dangerously_cold",
+        "dehydrated",
+        "-dehydrated",
+        "head_damage",
+        "-head_damage",
+        "damaged_eyes",
+        "-damaged_eyes",
+        "porcupine_quilled",
+        "-porcupine_quilled",
+        "broken_back",
+        "-broken_back",
+        "poisoned",
+        "-poisoned",
+        "venom_sickness",
+        "-venom_sickness",
+        "exhausted",
+        "-exhausted",
+        "bee_sting",
+        "-bee_sting",
+        "headache",
+        "-headache",
+        "severe_headache",
+        "-severe_headache",
+        "crooked_jaw",
+        "-crooked_jaw",
+        "lost_leg",
+        "-lost_leg",
+        "born_without_leg",
+        "-born_without_leg",
+        "weak_leg",
+        "-weak_leg",
+        "twisted_leg",
+        "-twisted_leg",
+        "lost_tail",
+        "-lost_tail",
+        "born_without_tail",
+        "-born_without_tail",
+        "paralyzed",
+        "-paralyzed",
+        "raspy_lungs",
+        "-raspy_lungs",
+        "wasting_disease",
+        "-wasting_disease",
+        "blind",
+        "-blind",
+        "one_bad_eye",
+        "-one_bad_eye",
+        "failing_eyesight",
+        "-failing_eyesight",
+        "partial_hearing_loss",
+        "-partial_hearing_loss",
+        "deaf",
+        "-deaf",
+        "constant_joint_pain",
+        "-constant_joint_pain",
+        "seizure_prone",
+        "-seizure_prone",
+        "allergies",
+        "-allergies",
+        "constantly_dizzy",
+        "-constantly_dizzy",
+        "recurring_shock",
+        "-recurring_shock",
+        "lasting_grief",
+        "-lasting_grief",
+        "persistent_headaches",
+        "-persistent_headaches",
+        "persistent_exhaustion",
+        "-persistent_exhaustion",
+        "weakened_muscles",
+        "-weakened_muscles",
+        "selective_mutism",
+        "-selective_mutism",
+        "absent",
+        "-absent",
+        "strange_lump",
+        "-strange_lump",
+        "damaged_throat",
+        "-damaged_throat",
+        "amputated_leg",
+        "-amputated_leg",
+        "amputated_tail",
+        "-amputated_tail",
+        "temporary_weakness",
+        "-temporary_weakness",
+        "stinky",
+        "-stinky",
+        "battle_injury",
+        "minor_injury",
+        "blunt_force_injury",
+        "hot_injury",
+        "cold_injury",
+        "big_bite_injury",
+        "small_bite_injury",
+        "illness"
+      ],
+      "title": "ConditionEnum",
+      "type": "string"
+    },
     "Death": {
       "additionalProperties": false,
       "properties": {
@@ -462,7 +687,7 @@
           "type": "string"
         },
         "no_results": {
-          "description": "Set to True to prevent this condition from killing the cat. It's not necessary if the condition is already non-lethal (eg. scrapes)",
+          "description": "Not required. Set to True to prevent the result text for this death from appearing on the patrol screen. Defaults to False",
           "title": "No Results",
           "type": "boolean"
         }
@@ -499,116 +724,6 @@
         "misc"
       ],
       "title": "EventType",
-      "type": "string"
-    },
-    "ExcludedIllness": {
-      "enum": [
-        "-seizure",
-        "-diarrhea",
-        "-fleas",
-        "-greencough",
-        "-kittencough",
-        "-an infected wound",
-        "-carrionplace disease",
-        "-redcough",
-        "-running nose",
-        "-whitecough",
-        "-yellowcough",
-        "-a festering wound",
-        "-heat stroke",
-        "-heat exhaustion",
-        "-stomachache",
-        "-constant nightmares",
-        "-grief stricken",
-        "-malnourished",
-        "-starving"
-      ],
-      "title": "ExcludedIllness",
-      "type": "string"
-    },
-    "ExcludedInjury": {
-      "enum": [
-        "-claw-wound",
-        "-bite-wound",
-        "-cat bite",
-        "-beak bite",
-        "-snake bite",
-        "-rat bite",
-        "-tick bites",
-        "-blood loss",
-        "-broken jaw",
-        "-broken bone",
-        "-mangled leg",
-        "-dislocated joint",
-        "-joint pain",
-        "-sprain",
-        "-mangled tail",
-        "-bruises",
-        "-cracked pads",
-        "-sore",
-        "-phantom pain",
-        "-scrapes",
-        "-small cut",
-        "-torn pelt",
-        "-torn ear",
-        "-frostbite",
-        "-recovering from birth",
-        "-water in their lungs",
-        "-burn",
-        "-severe burn",
-        "-shock",
-        "-lingering shock",
-        "-shivering",
-        "-dehydrated",
-        "-head damage",
-        "-damaged eyes",
-        "-quilled by a porcupine",
-        "-broken back",
-        "-poisoned",
-        "-bee sting",
-        "-headache",
-        "-severe headache",
-        "-pregnant",
-        "-battle_injury",
-        "-minor_injury",
-        "-blunt_force_injury",
-        "-hot_injury",
-        "-cold_injury",
-        "-big_bite_injury",
-        "-small_bite_injury",
-        "-beak_bite",
-        "-rat_bite",
-        "-sickness"
-      ],
-      "title": "ExcludedInjury",
-      "type": "string"
-    },
-    "ExcludedPermCondition": {
-      "enum": [
-        "-crooked jaw",
-        "-lost a leg",
-        "-born without a leg",
-        "-weak leg",
-        "-twisted leg",
-        "-lost their tail",
-        "-born without a tail",
-        "-paralyzed",
-        "-raspy lungs",
-        "-wasting disease",
-        "-blind",
-        "-one bad eye",
-        "-failing eyesight",
-        "-partial hearing loss",
-        "-deaf",
-        "-constant joint pain",
-        "-seizure prone",
-        "-allergies",
-        "-constantly dizzy",
-        "-recurring shock",
-        "-lasting grief",
-        "-persistent headaches"
-      ],
-      "title": "ExcludedPermCondition",
       "type": "string"
     },
     "ExperienceLevels": {
@@ -817,6 +932,32 @@
       "title": "FutureEventPool",
       "type": "object"
     },
+    "GainAccessory": {
+      "additionalProperties": false,
+      "properties": {
+        "cats": {
+          "description": "List of cats who will gain an accessory",
+          "items": {
+            "$ref": "#/$defs/GatherCat"
+          },
+          "title": "Cats",
+          "type": "array"
+        },
+        "accessory": {
+          "description": "List possible new accessories here",
+          "items": {
+            "type": "string"
+          },
+          "title": "Accessory",
+          "type": "array"
+        }
+      },
+      "required": [
+        "cats"
+      ],
+      "title": "GainAccessory",
+      "type": "object"
+    },
     "GatherCat": {
       "anyOf": [
         {
@@ -849,8 +990,8 @@
         "-some_clan",
         "patrol",
         "-patrol",
-        "multi",
-        "-multi",
+        "some_patrol",
+        "-some_patrol",
         "high_lawful",
         "-high_lawful",
         "low_lawful",
@@ -882,7 +1023,9 @@
         "leader",
         "-leader",
         "past_deputy",
-        "-past_deputy"
+        "-past_deputy",
+        "multi_cat",
+        "-multi_cat"
       ],
       "title": "GatherCatEnum",
       "type": "string"
@@ -940,22 +1083,7 @@
           "items": {
             "anyOf": [
               {
-                "$ref": "#/$defs/Injury"
-              },
-              {
-                "$ref": "#/$defs/Illness"
-              },
-              {
-                "$ref": "#/$defs/PermCondition"
-              },
-              {
-                "$ref": "#/$defs/ExcludedInjury"
-              },
-              {
-                "$ref": "#/$defs/ExcludedIllness"
-              },
-              {
-                "$ref": "#/$defs/ExcludedPermCondition"
+                "$ref": "#/$defs/ConditionEnum"
               },
               {
                 "const": "any",
@@ -1011,88 +1139,6 @@
         "yew_berries"
       ],
       "title": "Herb",
-      "type": "string"
-    },
-    "Illness": {
-      "enum": [
-        "seizure",
-        "diarrhea",
-        "fleas",
-        "greencough",
-        "kittencough",
-        "an infected wound",
-        "carrionplace disease",
-        "redcough",
-        "running nose",
-        "whitecough",
-        "yellowcough",
-        "a festering wound",
-        "heat stroke",
-        "heat exhaustion",
-        "stomachache",
-        "constant nightmares",
-        "grief stricken",
-        "malnourished",
-        "starving"
-      ],
-      "title": "Illness",
-      "type": "string"
-    },
-    "Injury": {
-      "enum": [
-        "claw-wound",
-        "bite-wound",
-        "cat bite",
-        "beak bite",
-        "snake bite",
-        "rat bite",
-        "tick bites",
-        "blood loss",
-        "broken jaw",
-        "broken bone",
-        "mangled leg",
-        "dislocated joint",
-        "joint pain",
-        "sprain",
-        "mangled tail",
-        "bruises",
-        "cracked pads",
-        "sore",
-        "phantom pain",
-        "scrapes",
-        "small cut",
-        "torn pelt",
-        "torn ear",
-        "frostbite",
-        "recovering from birth",
-        "water in their lungs",
-        "burn",
-        "severe burn",
-        "shock",
-        "lingering shock",
-        "shivering",
-        "dehydrated",
-        "head damage",
-        "damaged eyes",
-        "quilled by a porcupine",
-        "broken back",
-        "poisoned",
-        "bee sting",
-        "headache",
-        "severe headache",
-        "pregnant",
-        "battle_injury",
-        "minor_injury",
-        "blunt_force_injury",
-        "hot_injury",
-        "cold_injury",
-        "big_bite_injury",
-        "small_bite_injury",
-        "beak_bite",
-        "rat_bite",
-        "sickness"
-      ],
-      "title": "Injury",
       "type": "string"
     },
     "InvolvedCatsPatrolEvent": {
@@ -1266,6 +1312,24 @@
       "title": "Location",
       "type": "array"
     },
+    "Meet": {
+      "additionalProperties": false,
+      "properties": {
+        "cats": {
+          "description": "List of cats who will meet the Clan",
+          "items": {
+            "$ref": "#/$defs/GatherCat"
+          },
+          "title": "Cats",
+          "type": "array"
+        }
+      },
+      "required": [
+        "cats"
+      ],
+      "title": "Meet",
+      "type": "object"
+    },
     "MentorApprenticeDict": {
       "additionalProperties": false,
       "properties": {
@@ -1333,6 +1397,11 @@
           },
           "title": "Tags",
           "type": "array"
+        },
+        "poi": {
+          "$ref": "#/$defs/PointsOfInterestGroup",
+          "description": "The relevant points of interest. Points of Interest never affect outcome.",
+          "title": "Poi"
         },
         "strings": {
           "description": "List of the text that will be displayed in-game as events.",
@@ -1431,6 +1500,22 @@
             "$ref": "#/$defs/Join"
           },
           "title": "Join",
+          "type": "array"
+        },
+        "meet": {
+          "description": "Indicate which cats will meet the player Clan. You can add multiple meet blocks",
+          "items": {
+            "$ref": "#/$defs/Meet"
+          },
+          "title": "Meet",
+          "type": "array"
+        },
+        "gain_accessory": {
+          "description": "Indicate which cats will gain an accessory. You can add multiple gain_accessory blocks",
+          "items": {
+            "$ref": "#/$defs/GainAccessory"
+          },
+          "title": "Gain Accessory",
           "type": "array"
         },
         "future_event": {
@@ -1632,15 +1717,21 @@
           "title": "Other Clan Temperament",
           "type": "array"
         },
-        "intro_text": {
+        "intro_strings": {
           "description": "The text that displays when the patrol first starts.",
-          "title": "Intro Text",
-          "type": "string"
+          "items": {
+            "type": "string"
+          },
+          "title": "Intro Strings",
+          "type": "array"
         },
-        "decline_text": {
+        "decline_strings": {
           "description": "The text that displays if the patrol is declined (do not proceed)",
-          "title": "Decline Text",
-          "type": "string"
+          "items": {
+            "type": "string"
+          },
+          "title": "Decline Strings",
+          "type": "array"
         },
         "success_outcomes": {
           "items": {
@@ -1677,8 +1768,8 @@
         "patrol_art",
         "frequency",
         "chance_of_success",
-        "intro_text",
-        "decline_text",
+        "intro_strings",
+        "decline_strings",
         "success_outcomes",
         "fail_outcomes"
       ],
@@ -1695,34 +1786,6 @@
       "title": "PatrolType",
       "type": "string"
     },
-    "PermCondition": {
-      "enum": [
-        "crooked jaw",
-        "lost a leg",
-        "born without a leg",
-        "weak leg",
-        "twisted leg",
-        "lost their tail",
-        "born without a tail",
-        "paralyzed",
-        "raspy lungs",
-        "wasting disease",
-        "blind",
-        "one bad eye",
-        "failing eyesight",
-        "partial hearing loss",
-        "deaf",
-        "constant joint pain",
-        "seizure prone",
-        "allergies",
-        "constantly dizzy",
-        "recurring shock",
-        "lasting grief",
-        "persistent headaches"
-      ],
-      "title": "PermCondition",
-      "type": "string"
-    },
     "PointsOfInterestCategoryEnum": {
       "enum": [
         "gathering",
@@ -1733,36 +1796,6 @@
       "type": "string"
     },
     "PointsOfInterestGroup": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/PointsOfInterestGroupByName"
-        },
-        {
-          "$ref": "#/$defs/PointsOfInterestGroupByTags"
-        },
-        {
-          "$ref": "#/$defs/PointsOfInterestGroupByCategory"
-        }
-      ],
-      "description": "Specifies Points of Interest constraints. Must use names OR tags OR category (not multiple at once).",
-      "title": "PointsOfInterestGroup"
-    },
-    "PointsOfInterestGroupByCategory": {
-      "additionalProperties": false,
-      "properties": {
-        "category": {
-          "$ref": "#/$defs/PointsOfInterestCategoryEnum",
-          "description": "The category this POI belongs to.",
-          "title": "Category"
-        }
-      },
-      "required": [
-        "category"
-      ],
-      "title": "PointsOfInterestGroupByCategory",
-      "type": "object"
-    },
-    "PointsOfInterestGroupByName": {
       "additionalProperties": false,
       "properties": {
         "name": {
@@ -1772,17 +1805,7 @@
           },
           "title": "Name",
           "type": "array"
-        }
-      },
-      "required": [
-        "name"
-      ],
-      "title": "PointsOfInterestGroupByName",
-      "type": "object"
-    },
-    "PointsOfInterestGroupByTags": {
-      "additionalProperties": false,
-      "properties": {
+        },
         "tags": {
           "description": "Points of Interest with these tags will be allowed.",
           "items": {
@@ -1790,12 +1813,14 @@
           },
           "title": "Tags",
           "type": "array"
+        },
+        "category": {
+          "$ref": "#/$defs/PointsOfInterestCategoryEnum",
+          "description": "The category this POI belongs to.",
+          "title": "Category"
         }
       },
-      "required": [
-        "tags"
-      ],
-      "title": "PointsOfInterestGroupByTags",
+      "title": "PointsOfInterestGroup",
       "type": "object"
     },
     "PointsOfInterestTag": {
@@ -1813,21 +1838,22 @@
       "enum": [
         "cave",
         "covered",
-        "fall_risk",
+        "danger",
+        "danger:fall_risk",
+        "danger:unstable",
+        "danger:tainted",
         "hole",
         "prey",
         "prey:flying",
+        "prey:bird",
         "prey:water",
         "prey:ground",
-        "prey:eggs",
         "prey:fish",
         "rocks",
-        "tainted",
         "trees",
         "Twolegs",
         "Twolegs:abandoned",
         "Twolegs:present",
-        "unstable",
         "water",
         "water:still",
         "water:flowing",
@@ -1974,37 +2000,69 @@
         "past_app/mentor",
         "-past_app/mentor",
         "uninterested",
+        "-uninterested",
         "fancies",
+        "-fancies",
         "adores",
+        "-adores",
         "loves",
+        "-loves",
         "loathes",
+        "-loathes",
         "hates",
+        "-hates",
         "dislikes",
+        "-dislikes",
         "knows_of",
+        "-knows_of",
         "likes",
+        "-likes",
         "enjoys",
+        "-enjoys",
         "cherishes",
+        "-cherishes",
         "resents",
+        "-resents",
         "envies",
+        "-envies",
         "begrudges",
+        "-begrudges",
         "acknowledges",
+        "-acknowledges",
         "praises",
+        "-praises",
         "respects",
+        "-respects",
         "admires",
+        "-admires",
         "discredits",
+        "-discredits",
         "distrusts",
+        "-distrusts",
         "doubts",
+        "-doubts",
         "observes",
+        "-observes",
         "listens_to",
+        "-listens_to",
         "trusts",
+        "-trusts",
         "confides_in",
+        "-confides_in",
         "runs_from",
+        "-runs_from",
         "fears",
+        "-fears",
         "avoids",
+        "-avoids",
         "considers",
+        "-considers",
         "relates_to",
+        "-relates_to",
         "understands",
+        "-understands",
         "knows_deeply",
+        "-knows_deeply",
         "uninterested_only",
         "fancies_only",
         "adores_only",
@@ -2248,7 +2306,6 @@
         "-leader",
         "elder",
         "-elder",
-        "any",
         "kittypet",
         "-kittypet",
         "loner",
@@ -2258,21 +2315,14 @@
         "clancat",
         "-clancat",
         "guide",
-        "-guide"
+        "-guide",
+        "any"
       ],
       "title": "Status",
       "type": "string"
     },
     "StatusAny": {
-      "anyOf": [
-        {
-          "$ref": "#/$defs/Status"
-        },
-        {
-          "const": "any",
-          "type": "string"
-        }
-      ],
+      "$ref": "#/$defs/Status",
       "title": "StatusAny"
     },
     "Supply": {
@@ -2336,6 +2386,10 @@
         },
         {
           "pattern": "^-?clan:(.+)$",
+          "type": "string"
+        },
+        {
+          "pattern": "^-?card:(.+)$",
           "type": "string"
         }
       ],

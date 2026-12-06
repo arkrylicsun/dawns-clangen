@@ -11,6 +11,7 @@ from scripts.events_module.event_filters import (
     event_for_freshkill_supply,
     event_for_herb_supply,
     event_for_temperament,
+    event_for_poi,
 )
 from scripts.events_module.patrol.patrol_event import PatrolEvent
 from scripts.events_module.text_pool_event.text_pool_event import TextPoolEvent
@@ -26,6 +27,7 @@ def passes_general_constraints(
     primary_cat: "Cat",
     involved_cats: dict,
     other_clan: Optional["OtherClan"] = None,
+    chosen_poi: Optional[str] = None,
     is_debug_event: bool = False,
 ) -> bool:
     # CHECK LOCATION
@@ -50,6 +52,12 @@ def passes_general_constraints(
     if not event_for_tags(event.tags, primary_cat):
         if is_debug_event:
             print("DEBUG: requested event does not meet constraints (tags)")
+        return False
+
+    # CHECK POI
+    if not event_for_poi(event.poi, chosen_poi):
+        if is_debug_event:
+            print("DEBUG: requested event does not meet constraints (PoI)")
         return False
 
     # CHECK TEMPERAMENT
